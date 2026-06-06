@@ -115,6 +115,35 @@
       gap: 8px;
     }
 
+    .list-switcher {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .list-switch-btn {
+      padding: 9px 12px;
+      background: #fff;
+      color: #555;
+      border: 1.5px solid #d8dce7;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .list-switch-btn.active {
+      background: #edf2ff;
+      color: #3454d1;
+      border-color: #4a6cf7;
+    }
+
+    .input-section .list-switcher {
+      margin-bottom: 16px;
+    }
+
     .email-list {
       display: flex;
       flex-direction: column;
@@ -346,6 +375,10 @@
     </div>
 
     <div class="tab-panel active" id="panel-list">
+      <div class="list-switcher" aria-label="list selector">
+        <button class="list-switch-btn active" data-list-id="1" onclick="switchList('1')">一覧1</button>
+        <button class="list-switch-btn" data-list-id="2" onclick="switchList('2')">一覧2</button>
+      </div>
       <div class="status-bar">
         <div class="count-label">件数: <span id="countLabel">0</span></div>
         <div class="status-bar-right">
@@ -360,6 +393,11 @@
 
     <div class="tab-panel" id="panel-add">
       <div class="input-section">
+        <label>追加先</label>
+        <div class="list-switcher" aria-label="add target selector">
+          <button class="list-switch-btn active" data-list-id="1" onclick="switchList('1')">一覧1</button>
+          <button class="list-switch-btn" data-list-id="2" onclick="switchList('2')">一覧2</button>
+        </div>
         <label>貼り付け（複数行対応）</label>
         <textarea id="emailInput" placeholder="example@gmail.com&#10;090-1234-5678&#10;任意のテキスト"></textarea>
         <div class="error-msg" id="errorMsg"></div>
@@ -380,17 +418,34 @@
       appId: "1:308069117698:web:c61a57853abb7e8ffb1c1b"
     });
     const db = firebase.firestore();
-    const docRef = db.collection('email-list').doc('data');
+    const legacyDocRef = db.collection('email-list').doc('data');
+    const listDocRefs = {
+      '1': db.collection('email-list').doc('data-1'),
+      '2': db.collection('email-list').doc('data-2')
+    };
+    const docRef = listDocRefs[localStorage.getItem('email-list-active-list') === '2' ? '2' : '1'];
     const legacyRef = db.collection('emails');
 
     let records = []; // [{ id, email }]
+    let activeListId = localStorage.getItem('email-list-active-list') === '2' ? '2' : '1';
+    let unsubscribeList = null;
     let reorderMode = false;
     let dragState = null;
     let longPressTimer = null;
     let longPressStart = { x: 0, y: 0 };
 
+    function currentDocRef() {
+      return listDocRefs[activeListId];
+    }
+
     function save() {
-      docRef.set({ list: records });
+      currentDocRef().set({ list: records });
+    }
+
+    function updateListSwitcher() {
+      document.querySelectorAll('.list-switch-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.listId === activeListId);
+      });
     }
 
     function showError(msg) {
@@ -445,7 +500,20 @@
         records = snap.data().list || [];
       } else {
         // 旧コレクションからマイグレーション
-        legacyRef.orderBy('createdAt', 'asc').get().then(qs => {
+        if (activeListId === '2') {
+          records = [];
+          save();
+          render();
+          return;
+        }
+        legacyDocRef.get().then(legacySnap => {
+          if (legacySnap.exists && Array.isArray(legacySnap.data().list)) {
+            records = legacySnap.data().list;
+            save();
+            render();
+            return;
+          }
+          legacyRef.orderBy('createdAt', 'asc').get().then(qs => {
           if (!qs.empty) {
             records = qs.docs.map(d => ({ id: String(d.data().createdAt || Date.now()), email: d.data().email }));
             save();
@@ -453,6 +521,7 @@
             records = [];
           }
           render();
+          });
         });
         return;
       }
@@ -460,12 +529,25 @@
     });
 
     window.switchTab = function(tab) {
+      localStorage.setItem('email-list-active-tab', tab);
       document.querySelectorAll('.tab-btn').forEach((btn, i) => {
         btn.classList.toggle('active', (i === 0 && tab === 'list') || (i === 1 && tab === 'add'));
       });
       document.getElementById('panel-list').classList.toggle('active', tab === 'list');
       document.getElementById('panel-add').classList.toggle('active', tab === 'add');
     };
+
+    window.switchList = function(listId) {
+      if (listId !== '1' && listId !== '2') return;
+      if (listId === activeListId) return;
+      const activeTab = document.getElementById('panel-add').classList.contains('active') ? 'add' : 'list';
+      localStorage.setItem('email-list-active-tab', activeTab);
+      localStorage.setItem('email-list-active-list', listId);
+      location.reload();
+    };
+
+    updateListSwitcher();
+    switchTab(localStorage.getItem('email-list-active-tab') === 'add' ? 'add' : 'list');
 
     window.addEmails = function() {
       const input = document.getElementById('emailInput');
@@ -504,7 +586,7 @@
         await navigator.clipboard.writeText(item.email);
         const btn = document.getElementById(`copy-${id}`);
         if (btn) {
-          btn.textContent = 'コピー済';
+          btn.textContent = 'コピー済み';
           btn.classList.add('copied');
           setTimeout(() => { btn.textContent = 'コピー'; btn.classList.remove('copied'); }, 1000);
         }
