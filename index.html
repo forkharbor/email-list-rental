@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <link rel="icon" type="image/png" href="logo.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>メールリスト管理</title>
+  <title>レンタル用メールリスト管理</title>
   <style>
     * {
       box-sizing: border-box;
@@ -418,16 +418,16 @@
       appId: "1:308069117698:web:c61a57853abb7e8ffb1c1b"
     });
     const db = firebase.firestore();
-    const legacyDocRef = db.collection('email-list').doc('data');
+    const legacyDocRef = db.collection('email-list-rental').doc('data');
     const listDocRefs = {
-      '1': db.collection('email-list').doc('data-1'),
-      '2': db.collection('email-list').doc('data-2')
+      '1': db.collection('email-list-rental').doc('data-1'),
+      '2': db.collection('email-list-rental').doc('data-2')
     };
-    const docRef = listDocRefs[localStorage.getItem('email-list-active-list') === '2' ? '2' : '1'];
-    const legacyRef = db.collection('emails');
+    const docRef = listDocRefs[localStorage.getItem('email-list-rental-active-list') === '2' ? '2' : '1'];
+    const legacyRef = db.collection('rental-emails');
 
     let records = []; // [{ id, email }]
-    let activeListId = localStorage.getItem('email-list-active-list') === '2' ? '2' : '1';
+    let activeListId = localStorage.getItem('email-list-rental-active-list') === '2' ? '2' : '1';
     let unsubscribeList = null;
     let reorderMode = false;
     let dragState = null;
@@ -529,7 +529,7 @@
     });
 
     window.switchTab = function(tab) {
-      localStorage.setItem('email-list-active-tab', tab);
+      localStorage.setItem('email-list-rental-active-tab', tab);
       document.querySelectorAll('.tab-btn').forEach((btn, i) => {
         btn.classList.toggle('active', (i === 0 && tab === 'list') || (i === 1 && tab === 'add'));
       });
@@ -541,13 +541,13 @@
       if (listId !== '1' && listId !== '2') return;
       if (listId === activeListId) return;
       const activeTab = document.getElementById('panel-add').classList.contains('active') ? 'add' : 'list';
-      localStorage.setItem('email-list-active-tab', activeTab);
-      localStorage.setItem('email-list-active-list', listId);
+      localStorage.setItem('email-list-rental-active-tab', activeTab);
+      localStorage.setItem('email-list-rental-active-list', listId);
       location.reload();
     };
 
     updateListSwitcher();
-    switchTab(localStorage.getItem('email-list-active-tab') === 'add' ? 'add' : 'list');
+    switchTab(localStorage.getItem('email-list-rental-active-tab') === 'add' ? 'add' : 'list');
 
     window.addEmails = function() {
       const input = document.getElementById('emailInput');
